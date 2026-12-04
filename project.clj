@@ -23,7 +23,7 @@
                          [org.bouncycastle/bcprov-jdk18on "1.85"]
                          [org.apache.commons/commons-lang3 "3.18.0"]
                          ; The Swagger JSON-schema validator pulls in vulnerable Guava and Rhino versions.
-                         [com.google.guava/guava "32.0.1-jre"]
+                         [com.google.guava/guava "33.7.2-jre"]
                          [org.mozilla/rhino "1.7.14.1"]
                          ; pgqueue depends on an old nippy with known vulnerabilities. nippy < 3.4.0 also pulls in
                          ; org.lz4/lz4-java, which has an unpatched vulnerability (CVE-2025-12183) and is unmaintained.
