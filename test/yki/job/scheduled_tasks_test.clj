@@ -86,6 +86,23 @@
         (is (= (:state registration-1) "EXPIRED"))
         (is (= (:state registration-2) "SUBMITTED"))))))
 
+(deftest handle-registrations-of-new-backend-not-expired-test
+  (base/insert-base-data)
+  (jdbc/execute! @embedded-db/conn (str
+                                     "INSERT INTO registration(state, exam_session_id, participant_id, started_at) values
+                                     ('STARTED'," base/select-exam-session "," base/select-participant ", (current_timestamp - interval '61 minutes'))"))
+  (base/insert-registrations "SUBMITTED")
+  (let [[queued-id] (map :id (base/select "SELECT id FROM registration WHERE state = 'SUBMITTED' ORDER BY id LIMIT 1"))]
+    (jdbc/execute! @embedded-db/conn (str "UPDATE registration SET kind = 'QUEUE' WHERE id = " queued-id))
+    (jdbc/execute! @embedded-db/conn "UPDATE registration SET expires_at = (current_timestamp - interval '1 mins') WHERE state = 'SUBMITTED'")
+    (jdbc/execute! @embedded-db/conn "UPDATE exam_date SET exam_date = current_date + 3")
+    (jdbc/execute! @embedded-db/conn "UPDATE registration SET identity_id = 1")
+    (let [registration-state-handler (ig/init-key :yki.job.scheduled-tasks/registration-state-handler {:db (base/db)})
+          _                          (registration-state-handler)]
+      (testing "registrations with an identity are left to the new backend"
+        (is (= ["STARTED" "SUBMITTED" "SUBMITTED" "SUBMITTED"]
+               (map :state (base/select "SELECT state FROM registration ORDER BY id"))))))))
+
 (deftest handle-exam-session-create-request-test
   (base/insert-base-data)
   (with-routes!
