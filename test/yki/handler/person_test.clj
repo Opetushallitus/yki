@@ -445,7 +445,9 @@
                ["cancelled queue" 3 -10 "QUEUE" "CANCELLED" false]
                ["paid cancelled queue" 3 -10 "QUEUE" "PAID_AND_CANCELLED" false]
                ["confirmed registration" 3 -10 "QUEUE" "COMPLETED" false]
-               ["expired admission" 3 -10 "ADMISSION" "EXPIRED" false]]]
+               ["expired admission" 3 -10 "ADMISSION" "EXPIRED" false]
+               ["new backend expired the queue" 3 -10 "QUEUE" "EXPIRED_QUEUE" true]
+               ["unpaid admission" 3 -10 "ADMISSION" "EXPIRED_NOT_PAID" false]]]
         (testing description
           (base/execute! (str "UPDATE exam_date SET exam_date = current_date + " exam-days
                               ", registration_start_date = current_date + " (- end-days 2)

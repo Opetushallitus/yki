@@ -483,7 +483,7 @@
       ; Check the most likely cases against the current database state and return error response.
       (let [{state :state
              open? :open} (registration-db/get-registration-and-exam-session-state db registration-id)]
-        {:error {:expired (= "EXPIRED" state)
+        {:error {:expired (contains? #{"EXPIRED" "EXPIRED_NOT_SUBMITTED"} state)
                  :state   state
                  :closed  (not open?)}}))))
 

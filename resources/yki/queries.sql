@@ -948,15 +948,20 @@ SELECT (started_at + interval '30 minutes') AS expires_at
 FROM registration
 WHERE id = :id AND state = 'STARTED';
 
+-- The expiry queries below only take registrations made by this backend (identity_id IS NULL).
+-- The Java backend sets identity_id on its registrations and expires them itself, with the EXPIRED_* states.
 -- name: select-started-registrations-to-expire
 SELECT id FROM registration
-WHERE state = 'STARTED' AND (started_at + interval '30 minutes') < current_timestamp;
+WHERE identity_id IS NULL
+  AND state = 'STARTED'
+  AND (started_at + interval '30 minutes') < current_timestamp;
 
 -- Select registrations to expire. This routine only expires actual registrations (kind='ADMISSION').
 -- Queued registrations are expired with below query.
 -- name: select-submitted-registrations-to-expire
 SELECT id FROM registration
-WHERE state = 'SUBMITTED'
+WHERE identity_id IS NULL
+  AND state = 'SUBMITTED'
   AND kind = 'ADMISSION'
   AND expires_at < current_timestamp;
 
@@ -965,7 +970,8 @@ WHERE state = 'SUBMITTED'
 SELECT r.id FROM registration r
 INNER JOIN exam_session es ON r.exam_session_id = es.id
 INNER JOIN exam_date ed ON es.exam_date_id = ed.id
-WHERE r.kind = 'QUEUE'
+WHERE r.identity_id IS NULL
+  AND r.kind = 'QUEUE'
   AND r.state IN ('STARTED', 'SUBMITTED')
   AND ed.exam_date < (current_date + interval '1 week');
 
@@ -1243,7 +1249,8 @@ SET state =
          ELSE 'PAID_AND_CANCELLED'::registration_state
     END,
     modified = current_timestamp
-WHERE id = :id AND state IN ('SUBMITTED', 'EXPIRED', 'CANCELLED');
+-- Compared as text: the EXPIRED_* values are added to the enum by the Java backend's Liquibase.
+WHERE id = :id AND state::text IN ('SUBMITTED', 'EXPIRED', 'EXPIRED_NOT_SUBMITTED', 'EXPIRED_NOT_PAID', 'EXPIRED_QUEUE', 'CANCELLED');
 
 -- name: select-participant-by-external-id
 SELECT id, external_user_id, email
@@ -2040,7 +2047,7 @@ re.state AS evaluation_state,
        r.is_transfered,
        r.lifted_from_queue_at,
        fr.free_registration_id IS NOT NULL AS is_free_registration,
-       (r.kind = 'QUEUE' AND r.state = 'EXPIRED') AS queue_ended
+       (r.kind = 'QUEUE' AND r.state::text IN ('EXPIRED', 'EXPIRED_QUEUE')) AS queue_ended
 FROM registration r
 INNER JOIN exam_session es ON r.exam_session_id = es.id
 INNER JOIN exam_date ed ON es.exam_date_id = ed.id

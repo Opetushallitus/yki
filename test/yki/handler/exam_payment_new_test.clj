@@ -191,6 +191,23 @@
                                         (request-with-headers))))
             (is (= "PAID_AND_CANCELLED" (:state (select-registration cancelled-registration-id))))
             (is (= "PAID" (:state (select-payment cancelled-registration-id))))
+            (is (nil? (take-email)))))
+
+        (testing "Completing payment for an EXPIRED_NOT_PAID registration updates it to PAID_AND_CANCELLED"
+          (base/insert-registrations "EXPIRED_NOT_PAID")
+          (let [expired-registration-id 7
+                new-reference           (str reference "-3")
+                new-transaction-id      (str transaction-id "-3")
+                correct-headers         {"checkout-amount"         amount
+                                         "checkout-transaction-id" new-transaction-id
+                                         "checkout-status"         "ok"}
+                new-href                (str "https://pay.paytrail.com/pay/" new-transaction-id)]
+            (base/insert-exam-payment-new expired-registration-id amount new-reference new-transaction-id new-href)
+            (is (success-redirect? (->> correct-headers
+                                        (with-signature)
+                                        (request-with-headers))))
+            (is (= "PAID_AND_CANCELLED" (:state (select-registration expired-registration-id))))
+            (is (= "PAID" (:state (select-payment expired-registration-id))))
             (is (nil? (take-email)))))))))
 
 (deftest paytrail-payment-contents-test
